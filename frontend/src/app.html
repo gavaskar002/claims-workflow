@@ -1,0 +1,85 @@
+<header class="top"><div class="wrap bar"><strong><span class="mark">C</span> Claims Workspace</strong>
+  @if (session; as user) {
+    <div class="tools"><span>{{ user.username }}</span><button class="quiet" type="button" [disabled]="busy" (click)="signOut()">Sign out</button></div>
+  }
+</div></header>
+<main class="wrap">
+  @if (!session) {
+    <section class="panel login">
+      <h1>Sign in</h1>
+      <form #loginForm="ngForm" (ngSubmit)="signIn()">
+        <label>Workspace<select name="role" [(ngModel)]="login.role"><option value="claimant">Claimant</option><option value="officer">Claims officer</option></select></label>
+        <label>Username<input name="username" [(ngModel)]="login.username" autocomplete="username" maxlength="100" required></label>
+        <label>Password<input name="password" type="password" [(ngModel)]="login.password" autocomplete="current-password" maxlength="100" required></label>
+        <button [disabled]="busy || loginForm.invalid || !login.username.trim()">Sign in</button>
+      </form>
+      <div class="tools demos"><button class="quiet" type="button" [disabled]="busy" (click)="chooseDemo('claimant')">Use demo claimant</button><button class="quiet" type="button" [disabled]="busy" (click)="chooseDemo('officer')">Use demo officer</button></div>
+    </section>
+  }
+  @if (error) { <p class="alert" role="alert">{{ error }}</p> }
+  @if (notice) { <p class="notice" role="status">{{ notice }}</p> }
+  @if (busy) { <p class="activity" role="status">Working…</p> }
+  @if (session; as user) {
+    <div class="heading"><h1>{{ user.role === 'claimant' ? 'My claims' : 'Officer workspace' }}</h1><button class="quiet" type="button" [disabled]="busy" (click)="refresh(user)">Refresh</button></div>
+    <div class="layout">
+      <div class="stack">
+        @if (user.role === 'claimant') {
+          <section class="panel">
+            <h2>Report an incident</h2>
+            <form #incidentForm="ngForm" (ngSubmit)="submit(user)">
+              <label>Claim type<select name="type" [(ngModel)]="incident.type"><option value="MOTOR">Motor</option><option value="PROPERTY">Property</option></select></label>
+              <label>Incident date<input type="date" name="incidentDate" [(ngModel)]="incident.incidentDate" required></label>
+              <label>Description<textarea name="description" [(ngModel)]="incident.description" maxlength="2000" required></textarea></label>
+              <button [disabled]="busy || incidentForm.invalid || !incident.description.trim()">Submit claim</button>
+            </form>
+          </section>
+        }
+        @for (group of (user.role === 'claimant' ? [{name: 'Your claims', items: mine}] : [{name: 'Incoming queue', items: queue}, {name: 'Assigned to you', items: assigned}]); track group.name) {
+          <section class="panel">
+            <h2>{{ group.name }} <span class="count">{{ group.items.length }}</span></h2>
+            @for (claim of group.items; track claim.id) {
+              <button type="button" class="row" [class.active]="selected?.id === claim.id" [disabled]="busy" (click)="open(user, claim)">
+                <span><strong>{{ claim.type === 'MOTOR' ? 'Motor claim' : 'Property claim' }}</strong><small>{{ claim.incidentDate }}</small></span>
+                <span class="badge" [attr.data-status]="claim.status">{{ labels[claim.status] }}</span>
+              </button>
+            } @empty { <p class="muted">No claims in this list.</p> }
+          </section>
+        }
+      </div>
+      <section class="panel detail">
+        @if (selected; as claim) {
+          <div class="heading"><h2>Claim details</h2><span class="badge" [attr.data-status]="claim.status">{{ labels[claim.status] }}</span></div>
+          <dl>
+            <dt>Claim ID</dt><dd class="id">{{ claim.id }}</dd>
+            <dt>Incident</dt><dd>{{ claim.type === 'MOTOR' ? 'Motor' : 'Property' }} · {{ claim.incidentDate }}</dd>
+            <dt>Description</dt><dd>{{ claim.description }}</dd>
+            @if (claim.officer) { <dt>Assigned officer</dt><dd>{{ claim.officer }}</dd> }
+            @if (claim.informationRequest) { <dt>Information requested</dt><dd>{{ claim.informationRequest }}</dd> }
+            @if (claim.informationResponse) { <dt>Claimant response</dt><dd>{{ claim.informationResponse }}</dd> }
+            @if (claim.decisionReason) { <dt>Decision reason</dt><dd>{{ claim.decisionReason }}</dd> }
+          </dl>
+          @if (user.role === 'officer' && claim.status === 'SUBMITTED') {
+            <button type="button" [disabled]="busy" (click)="pickup(user, claim)">Pick up claim</button>
+          }
+          @if ((user.role === 'claimant' && claim.status === 'NEEDS_INFO') ||
+               (user.role === 'officer' && claim.status === 'IN_REVIEW' && !claim.informationRequest)) {
+            <form class="action" (ngSubmit)="sendMessage(user, claim, user.role === 'claimant' ? 'respond' : 'request-info')">
+              <label>{{ user.role === 'claimant' ? 'Your response' : 'Information needed' }}<textarea name="message" [(ngModel)]="message" maxlength="2000" required></textarea></label>
+              <button [disabled]="busy || !message.trim()">{{ user.role === 'claimant' ? 'Send response' : 'Request information' }}</button>
+            </form>
+          }
+          @if (user.role === 'officer' && claim.status === 'IN_REVIEW') {
+            <form class="action" (ngSubmit)="recordDecision(user, claim)">
+              <h3>Record decision</h3>
+              <label>Outcome<select name="decision" [(ngModel)]="decision"><option value="APPROVED">Approve</option><option value="REJECTED">Reject</option></select></label>
+              <label>Reason<textarea name="reason" [(ngModel)]="reason" maxlength="2000" required></textarea></label>
+              <button [disabled]="busy || !reason.trim()">Record decision</button>
+            </form>
+          }
+        } @else {
+          <h2>Claim details</h2><p class="muted">Select a claim to view its status and available actions.</p>
+        }
+      </section>
+    </div>
+  }
+</main>

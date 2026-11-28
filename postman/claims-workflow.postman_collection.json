@@ -1,0 +1,338 @@
+{
+  "info": {
+    "name": "Claims Workflow",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "demoPassword",
+      "value": "demo123"
+    },
+    {
+      "key": "claimId",
+      "value": ""
+    },
+    {
+      "key": "expectedDecision",
+      "value": "APPROVED"
+    }
+  ],
+  "item": [
+    {
+      "name": "Submit claim",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "claimant",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"MOTOR\",\n  \"incidentDate\": \"2025-01-10\",\n  \"description\": \"Rear bumper damage\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Claim status\", () => pm.expect(pm.response.json().status).to.eql(\"SUBMITTED\"));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"claimId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List incoming claims",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/queue",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "officer",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pick up claim",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}/pickup",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "officer",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Claim status\", () => pm.expect(pm.response.json().status).to.eql(\"IN_REVIEW\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ask for information",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}/request-info",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "officer",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"Please share your repair estimate\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Claim status\", () => pm.expect(pm.response.json().status).to.eql(\"NEEDS_INFO\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Track claim",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "claimant",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Claim status\", () => pm.expect(pm.response.json().status).to.eql(\"NEEDS_INFO\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Provide information",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}/respond",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "claimant",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"The repair estimate is 12000 INR\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Claim status\", () => pm.expect(pm.response.json().status).to.eql(\"IN_REVIEW\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Record decision",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}/decision",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "officer",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"outcome\": \"{{expectedDecision}}\",\n  \"reason\": \"Reviewed the incident and evidence\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Claim status\", () => pm.expect(pm.response.json().status).to.eql(pm.variables.get(\"expectedDecision\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "View decision",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "claimant",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{demoPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Claim status\", () => pm.expect(pm.response.json().status).to.eql(pm.variables.get(\"expectedDecision\")));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
